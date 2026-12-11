@@ -73,28 +73,46 @@ pipeline {
               }
               stage("Build") {
                 steps {
-                  // Start from an empty output folder so files from earlier
-                  // builds can't end up archived.
-                  sh "rm -f 'build-${TARGET}_${BUILD_TYPE}.log'"
-                  sh "rm -rf '${buildDir(TARGET, BUILD_TYPE)}'"
+                  // Fail a build that hangs (for example Unity waiting on a dialog or the license
+                  // server) after 60 minutes, so it gives back the license lock and the agent.
+                  // The timeout is here rather than in this stage's options so the time spent
+                  // waiting for the lock doesn't count.
+                  timeout(time: 60, unit: 'MINUTES') {
+                    // Start from an empty output folder so files from earlier
+                    // builds can't end up archived.
+                    sh "rm -f 'build-${TARGET}_${BUILD_TYPE}.log'"
+                    sh "rm -rf '${buildDir(TARGET, BUILD_TYPE)}'"
 
-                  withCredentials([
-                    string(
-                      credentialsId: 'unity_license_serial',
-                      variable: 'UNITY_LICENSE_SERIAL'
-                    ),
-                    usernamePassword(
-                      credentialsId: 'unity_license_user',
-                      usernameVariable: 'UNITY_USER',
-                      passwordVariable: 'UNITY_PASSWORD'
-                    )
-                  ]) {
-                    // Output Unity logs to standard output (/dev/stdout) and pipe to file via tee.
-                    // Runs under bash with pipefail so the step fails when Unity fails,
-                    // instead of reporting tee's (always successful) exit code.
-                    // -projectPath must be absolute: Unity 2017 rejects "-projectPath .".
-                    sh '''#!/bin/bash
+                    withCredentials([
+                      string(
+                        credentialsId: 'unity_license_serial',
+                        variable: 'UNITY_LICENSE_SERIAL'
+                      ),
+                      usernamePassword(
+                        credentialsId: 'unity_license_user',
+                        usernameVariable: 'UNITY_USER',
+                        passwordVariable: 'UNITY_PASSWORD'
+                      )
+                    ]) {
+                      // Output Unity logs to standard output (/dev/stdout), remove the sign-in and
+                      // write the result to the log file via tee.
+                      // Runs under bash with pipefail so the step fails when Unity fails,
+                      // instead of reporting tee's (always successful) exit code.
+                      // -projectPath must be absolute: Unity 2017 rejects "-projectPath .".
+                      sh '''#!/bin/bash
                       set -eo pipefail
+                      # Unity prints its command line, sign-in included, in its log. Jenkins hides the
+                      # credentials in the console but not in the archived log file, so replace them
+                      # with **** before the log reaches the file.
+                      redact_sign_in() {
+                        awk 'function hide(line, secret,  out, i) {
+                          if (secret == "") return line
+                          out = ""
+                          while ((i = index(line, secret)) > 0) { out = out substr(line, 1, i - 1) "****"; line = substr(line, i + length(secret)) }
+                          return out line
+                        }
+                        { print hide(hide(hide($0, ENVIRON["UNITY_PASSWORD"]), ENVIRON["UNITY_LICENSE_SERIAL"]), ENVIRON["UNITY_USER"]); fflush() }'
+                      }
                       DEV_FLAG=""
                       if [ "$BUILD_TYPE" = "Development" ]; then DEV_FLAG="-devBuild"; fi
                       xvfb-run --auto-servernum --server-args='-screen 0 1024x768x24' dbus-launch \
@@ -110,8 +128,9 @@ pipeline {
                       -buildTarget "$TARGET" \
                       -buildType "$BUILD_TYPE" \
                       -executeMethod CommandLineBuild.Build \
-                      -logFile /dev/stdout | tee "build-${TARGET}_${BUILD_TYPE}.log"
-                    '''
+                      -logFile /dev/stdout | redact_sign_in | tee "build-${TARGET}_${BUILD_TYPE}.log"
+                      '''
+                    }
                   }
                 }
                 post {
