@@ -5,7 +5,11 @@
 // Unity 2018.2 notes:
 // - Linux64 builds with Mono only (Linux IL2CPP starts in 2019.3). Win64 IL2CPP only
 //   builds on a Windows machine, so on the Linux agent the editor script uses Mono.
-// - Agent image modules (UNITY_INSTALLS): 2018.2.21f1:a122f5dc316d:windows-mono,webgl
+// - Agent image modules (UNITY_INSTALLS): 2018.2.21f1:a122f5dc316d:android
+//   Android also needs an Android SDK (platform and build-tools for API 24 to 28) and JDK 8
+//   on the agent, with ANDROID_SDK_ROOT and JAVA_HOME set. The agent image has neither
+//   the android module nor the SDK yet, so the Android cell fails until jenkins-images
+//   adds them.
 def buildDir(String target, String buildType) {
   def projectPrefix = (env.PROJECT_DIR == '.') ? '' : "${env.PROJECT_DIR}/"
   return "${projectPrefix}Builds/${target}/${buildType}"
@@ -35,9 +39,12 @@ pipeline {
       matrix {
         axes {
           axis {
-            // Unity -buildTarget names. Remove the platforms this project doesn't ship.
+            // Unity -buildTarget names.
+            // Android only: this is a Cardboard phone game.
+            // The Android cell needs the android module and an Android SDK and JDK 8 on
+            // the agent, which the agent image doesn't have yet (see the header).
             name 'TARGET'
-            values 'Linux64', 'Win64', 'WebGL'
+            values 'Android'
           }
           axis {
             // Add 'Development' to also build development players
