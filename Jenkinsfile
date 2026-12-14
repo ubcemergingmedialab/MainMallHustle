@@ -6,10 +6,12 @@
 // - Linux64 builds with Mono only (Linux IL2CPP starts in 2019.3). Win64 IL2CPP only
 //   builds on a Windows machine, so on the Linux agent the editor script uses Mono.
 // - Agent image modules (UNITY_INSTALLS): 2018.2.21f1:a122f5dc316d:android
-//   Android also needs an Android SDK (platform and build-tools for API 24 to 28) and JDK 8
-//   on the agent, with ANDROID_SDK_ROOT and JAVA_HOME set. The agent image has neither
-//   the android module nor the SDK yet, so the Android cell fails until jenkins-images
-//   adds them.
+//   Android uses its own toolchain, not the agent's ANDROID_SDK_ROOT and JAVA_HOME (those are
+//   for newer Unity and Unreal): an Android SDK with the old "tools" package, platform 28 and
+//   build-tools 28.0.3, JDK 8, and NDK r16b (used only by IL2CPP). The pipeline hands them to
+//   Unity through UNITY_ANDROID_SDK_ROOT, UNITY_JAVA_HOME and UNITY_ANDROID_NDK_ROOT below.
+//   The agent image doesn't have them yet, so the Android cell fails until jenkins-images
+//   adds them. Without ANDROID_KEYSTORE_PASS and ANDROID_KEYALIAS_PASS the APK is debug-signed.
 def buildDir(String target, String buildType) {
   def projectPrefix = (env.PROJECT_DIR == '.') ? '' : "${env.PROJECT_DIR}/"
   return "${projectPrefix}Builds/${target}/${buildType}"
@@ -21,6 +23,10 @@ pipeline {
     // Folder of the Unity project (the one with Assets and ProjectSettings),
     // relative to the repository root. '.' when the project is at the root.
     PROJECT_DIR = '.'
+    // Android toolchain for this Unity version (see the header).
+    UNITY_ANDROID_SDK_ROOT = '/opt/unity-android/sdk'
+    UNITY_JAVA_HOME = '/opt/unity-android/jdk8'
+    UNITY_ANDROID_NDK_ROOT = '/opt/unity-android/ndk/android-ndk-r16b'
   }
   options {
     // Declarative otherwise checks out on every stage that allocates an agent,
@@ -40,12 +46,13 @@ pipeline {
         axes {
           axis {
             // Unity -buildTarget names.
-            // Android only: the phone app (Daydream and Cardboard). The project also has
-            // OpenVR and Oculus on for desktop; add 'Win64' if that build is used.
-            // The Android cell needs the android module and an Android SDK and JDK 8 on
-            // the agent, which the agent image doesn't have yet (see the header).
+            // Android: the phone app (Cardboard and Daydream), 32 and 64-bit ARM (IL2CPP).
+            // Win64: the desktop VR player. OpenVR and Oculus are on for Standalone, so it runs
+            //   on a Meta Quest 3 through Quest Link or SteamVR.
+            // The Android cell needs the android module and the Android toolchain on the agent,
+            // which the agent image doesn't have yet (see the header).
             name 'TARGET'
-            values 'Android'
+            values 'Android', 'Win64'
           }
           axis {
             // Add 'Development' to also build development players
