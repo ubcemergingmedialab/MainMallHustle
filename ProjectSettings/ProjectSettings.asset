@@ -242,7 +242,7 @@ PlayerSettings:
   clonedFromGUID: c0afd0d1d80e3634a9dac47e8a0426ea
   templatePackageId: com.unity.3d@1.0.2
   templateDefaultScene: Assets/Scenes/SampleScene.unity
-  AndroidTargetArchitectures: 5
+  AndroidTargetArchitectures: 3
   AndroidSplashScreenScale: 0
   androidSplashScreen: {fileID: 0}
   AndroidKeystoreName: 
@@ -694,7 +694,8 @@ PlayerSettings:
     7: ODIN_INSPECTOR;VIU_GOOGLEVR;VIU_GOOGLEVR_1_150_0_NEWER;VIU_PLUGIN;VIU_OCULUSVR
     13: ODIN_INSPECTOR;VIU_GOOGLEVR;VIU_GOOGLEVR_1_150_0_NEWER;VIU_OCULUSVR;VIU_PLUGIN
   platformArchitecture: {}
-  scriptingBackend: {}
+  scriptingBackend:
+    Android: 1
   il2cppCompilerConfiguration: {}
   incrementalIl2cppBuild: {}
   allowUnsafeCode: 0
